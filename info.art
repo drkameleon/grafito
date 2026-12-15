@@ -1,4 +1,4 @@
 entry: {grafito}
 executable: {grafito}
 depends: []
-requires: [> 0.9.83]
+requires: [>= 0.11.0]

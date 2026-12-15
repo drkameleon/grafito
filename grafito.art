@@ -69,7 +69,7 @@ graph: function [
 
     ; Global SQL scripts
 
-    schemaSQL:                      split.by:";" read.file ./"sql/schema.sql"
+    schemaSQL:                      read.file ./"sql/schema.sql"
 
     createNodeSQL:                  read.file ./"sql/procs/createNode.sql"
     updateNodeSQL:                  read.file ./"sql/procs/updateNode.sql"
@@ -128,17 +128,12 @@ graph: function [
     ;--------------------------
 
     performQuery: function [ctx, qu, params][
-        if and? [Grafito\Debug?][null? attr 'noDebug] [
+        if Grafito\Debug? [
             context: to :string ctx
             prepend: " | "
             print color.bold #gray ">: " ++ context
             
-            queryString: qu
-            if block? qu [
-                queryString: join.with:"\n" qu
-            ]
-
-            print color #gray prepend ++ join.with:"\n"++prepend split.lines queryString
+            print color #gray prepend ++ join.with:"\n"++prepend split.lines qu
             inspect params
             print ""
         ]
@@ -504,7 +499,6 @@ graph: function [
 
         (not? null? attr 'many)? [
             lastId: to :integer first first performQuery 'put getMaxNodeIdSQL ø
-            queries: new []
             vals: new []
             loop attributes 'nd [
                 lastId: lastId + 1
@@ -514,15 +508,16 @@ graph: function [
                         name: att
                     ] []
                 ]
-                'queries ++ createNodeSQL
-                'vals ++ @[name, write.compact.json att ø]
+                'vals ++ @[@[name, write.compact.json att ø]]
                 'result ++ #[
                     id: lastId
                     tag: name
                     properties: att
                 ]
             ]
-            performQuery 'put queries vals
+            transaction db [
+                loop vals 'val -> performQuery 'put createNodeSQL val
+            ]
 
             if Grafito\verbose? ->
                  printDebug ~{created |size attributes| nodes}
@@ -612,10 +607,9 @@ graph: function [
         loop toDelete 'deletable [
             nodeId: (dictionary? deletable) ? -> deletable\id -> deletable
 
-            performQuery 'unput @[
-                deleteNodeSQL, deleteNodeEdgesSQL
-            ] @[
-                nodeId, nodeId, nodeId
+            transaction db [
+                performQuery 'unput deleteNodeSQL @[nodeId]
+                performQuery 'unput deleteNodeEdgesSQL @[nodeId, nodeId]
             ]
         ]
     ]
@@ -1221,7 +1215,7 @@ graph: function [
 
             GET "/exit" [
                 printDebug "Shutting down"
-                close db
+                disconnect db
                 exit
             ]
         ]
@@ -1271,7 +1265,7 @@ graph: function [
 
     ; open the database
     printDebug ~"DB = |cleanpath|"
-    db: open dbPath
+    db: connect dbPath
 
     dbExists?: true
 
@@ -1285,7 +1279,7 @@ graph: function [
             not? dbExisted)? [
         dbExists?: false 
         printDebug "creating database from scratch"
-        performQuery.noDebug 'main schemaSQL ø
+        query.script db schemaSQL
         
         metas: #[]
 
@@ -1322,7 +1316,7 @@ graph: function [
     result: do body
 
     ; close the database
-    close db
+    disconnect db
 
     ; and that was it :)
     return result
