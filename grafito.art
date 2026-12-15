@@ -767,19 +767,19 @@ graph: function [
     edgeFilterRight: function [cnt, props][
         pp: props
         if block? pp -> pp: # pp
-        to :edgeFilter @[1, cnt, pp]
+        to :edgeFilter [1, cnt, pp]
     ]
 
     edgeFilterLeft: function [cnt, props][
         pp: props
         if block? pp -> pp: # pp
-        to :edgeFilter @[2, cnt, pp]
+        to :edgeFilter [2, cnt, pp]
     ]
 
     edgeFilterAny: function [cnt, props][
         pp: props
         if block? pp -> pp: # pp
-        to :edgeFilter @[3, cnt, pp]
+        to :edgeFilter [3, cnt, pp]
     ]
 
     ;
